@@ -71,6 +71,12 @@ class HelloTriangleApplication
 
 	bool framebufferResized = false;
 
+	bool isFullscreen   = false;
+	int  windowedPosX   = 0;
+	int  windowedPosY   = 0;
+	int  windowedWidth  = WIDTH;
+	int  windowedHeight = HEIGHT;
+
 	std::vector<const char *> requiredDeviceExtension = {
 	    vk::KHRSwapchainExtensionName};
 
@@ -84,12 +90,42 @@ class HelloTriangleApplication
 		window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
 		glfwSetWindowUserPointer(window, this);
 		glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
+		glfwSetKeyCallback(window, keyCallback);
 	}
 
 	static void framebufferResizeCallback(GLFWwindow *window, int width, int height)
 	{
 		auto app                = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
 		app->framebufferResized = true;
+	}
+
+	static void keyCallback(GLFWwindow *window, int key, int scancode, int action, int mods)
+	{
+		if (key == GLFW_KEY_F11 && action == GLFW_PRESS)
+		{
+			auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
+			app->toggleFullscreen();
+		}
+	}
+
+	void toggleFullscreen()
+	{
+		if (isFullscreen)
+		{
+			// Restore the window to its previous windowed position and size.
+			glfwSetWindowMonitor(window, nullptr, windowedPosX, windowedPosY, windowedWidth, windowedHeight, 0);
+		}
+		else
+		{
+			// Remember the current windowed position and size so we can restore them later.
+			glfwGetWindowPos(window, &windowedPosX, &windowedPosY);
+			glfwGetWindowSize(window, &windowedWidth, &windowedHeight);
+
+			GLFWmonitor       *monitor   = glfwGetPrimaryMonitor();
+			const GLFWvidmode *videoMode = glfwGetVideoMode(monitor);
+			glfwSetWindowMonitor(window, monitor, 0, 0, videoMode->width, videoMode->height, videoMode->refreshRate);
+		}
+		isFullscreen = !isFullscreen;
 	}
 
 	void initVulkan()
@@ -259,7 +295,15 @@ class HelloTriangleApplication
 	void pickPhysicalDevice()
 	{
 		std::vector<vk::raii::PhysicalDevice> physicalDevices = instance.enumeratePhysicalDevices();
-		auto const                            devIter         = std::ranges::find_if(physicalDevices, [&](auto const &physicalDevice) { return isDeviceSuitable(physicalDevice); });
+
+		// Prefer a dedicated (discrete) GPU over an integrated one, if a suitable one is available.
+		auto devIter = std::ranges::find_if(physicalDevices, [&](auto const &physicalDevice) {
+			return isDeviceSuitable(physicalDevice) && physicalDevice.getProperties().deviceType == vk::PhysicalDeviceType::eDiscreteGpu;
+		});
+		if (devIter == physicalDevices.end())
+		{
+			devIter = std::ranges::find_if(physicalDevices, [&](auto const &physicalDevice) { return isDeviceSuitable(physicalDevice); });
+		}
 		if (devIter == physicalDevices.end())
 		{
 			throw std::runtime_error("failed to find a suitable GPU!");

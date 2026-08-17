@@ -54,7 +54,14 @@ The repository is organized into several important directories:
 
 == Installation Dependencies
 
-The project provides scripts to help you install the necessary dependencies:
+GLFW, GLM, tinyobjloader, tinygltf, stb and KTX, used by the core tutorial chapters under `attachments/`, are vendored as git submodules under `attachments/external/` and built from source. Clone with `--recurse-submodules`, or run the following after a normal clone:
+
+[source,bash]
+----
+git submodule update --init --recursive
+----
+
+The project also provides scripts to help you install the remaining necessary dependencies (the Vulkan SDK, and the libraries used by the extended-track engines under `attachments/`, which still rely on `find_package()`):
 
 === Linux
 Run the following command to install dependencies on Linux:

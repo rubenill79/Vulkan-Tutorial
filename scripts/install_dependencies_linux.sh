@@ -2,6 +2,23 @@
 
 echo "Installing dependencies for Vulkan Tutorial..."
 
+# GLFW, GLM, tinyobjloader, tinygltf, stb and KTX used by the core tutorial
+# chapters (attachments/00_base_code.cpp .. attachments/38_ray_tracing.cpp and
+# attachments/template/) are vendored as git submodules under
+# attachments/external/ and built from source by attachments/CMakeLists.txt,
+# so they no longer need to come from the system package manager for that
+# project. Fetch them now if they haven't been checked out yet:
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -d "$REPO_ROOT/.git" ] || [ -f "$REPO_ROOT/.git" ]; then
+    echo "Fetching vendored submodules (attachments/external/)..."
+    git -C "$REPO_ROOT" submodule update --init --recursive
+fi
+
+# The packages installed below are still required: the extended-track engines
+# (attachments/simple_engine, attachments/compute, attachments/advanced_gltf,
+# attachments/openxr_engine, attachments/sync2_engine) continue to resolve
+# GLFW/GLM/tinyobjloader/tinygltf/stb/KTX via find_package() instead of submodules.
+
 # Function to detect the package manager
 detect_package_manager() {
     if command -v apt-get &> /dev/null; then

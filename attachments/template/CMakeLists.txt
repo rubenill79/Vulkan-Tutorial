@@ -14,12 +14,69 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../CMake")
 
-find_package(glfw3 REQUIRED)
-find_package(glm REQUIRED)
 find_package(Vulkan 1.4.335 REQUIRED)
-find_package(tinyobjloader REQUIRED)
-find_package(tinygltf REQUIRED)
-find_package(KTX REQUIRED)
+
+# GLFW, GLM, tinyobjloader, tinygltf and KTX are vendored as git submodules
+# under ../external/ (see .gitmodules) and built from source instead of being
+# found on the system. Run `git submodule update --init --recursive` before
+# configuring if attachments/external/* is empty.
+set (EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../external")
+
+# --- KTX ---
+set (KTX_FEATURE_TESTS OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_TOOLS OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_TOOLS_CTS OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_DOC OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_JNI OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_PY OFF CACHE BOOL "" FORCE)
+set (KTX_FEATURE_LOADTEST_APPS OFF CACHE STRING "" FORCE)
+set (BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory ("${EXTERNAL_DIR}/ktx" "${CMAKE_CURRENT_BINARY_DIR}/external/ktx" EXCLUDE_FROM_ALL)
+if (NOT TARGET KTX::ktx)
+  add_library (KTX::ktx ALIAS ktx)
+endif ()
+
+# --- GLFW ---
+set (GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set (GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set (GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set (GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory ("${EXTERNAL_DIR}/glfw" "${CMAKE_CURRENT_BINARY_DIR}/external/glfw" EXCLUDE_FROM_ALL)
+
+# GLM 0.9.9.8 and tinyobjloader v2.0.0rc10 both declare
+# cmake_minimum_required(VERSION 3.2), below the floor modern CMake still
+# supports; raise the policy version just for processing them instead of
+# patching the vendored files.
+set (CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
+# --- GLM (its own CMakeLists.txt defines the glm::glm target/alias) ---
+add_subdirectory ("${EXTERNAL_DIR}/glm" "${CMAKE_CURRENT_BINARY_DIR}/external/glm" EXCLUDE_FROM_ALL)
+
+# --- tinyobjloader ---
+set (TINYOBJLOADER_BUILD_TEST_LOADER OFF CACHE BOOL "" FORCE)
+set (TINYOBJLOADER_BUILD_OBJ_STICHER OFF CACHE BOOL "" FORCE)
+set (TINYOBJLOADER_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory ("${EXTERNAL_DIR}/tinyobjloader" "${CMAKE_CURRENT_BINARY_DIR}/external/tinyobjloader" EXCLUDE_FROM_ALL)
+if (NOT TARGET tinyobjloader::tinyobjloader)
+  add_library (tinyobjloader::tinyobjloader ALIAS tinyobjloader)
+endif ()
+
+unset (CMAKE_POLICY_VERSION_MINIMUM)
+
+# --- tinygltf (header-only; ships its own bundled json.hpp/stb_image.h) ---
+set (TINYGLTF_HEADER_ONLY ON CACHE BOOL "" FORCE)
+set (TINYGLTF_INSTALL OFF CACHE BOOL "" FORCE)
+set (TINYGLTF_BUILD_LOADER_EXAMPLE OFF CACHE BOOL "" FORCE)
+add_subdirectory ("${EXTERNAL_DIR}/tinygltf" "${CMAKE_CURRENT_BINARY_DIR}/external/tinygltf" EXCLUDE_FROM_ALL)
+target_compile_definitions (tinygltf INTERFACE
+  TINYGLTF_IMPLEMENTATION
+  TINYGLTF_NO_EXTERNAL_IMAGE
+  TINYGLTF_NO_STB_IMAGE
+  TINYGLTF_NO_STB_IMAGE_WRITE
+)
+if (NOT TARGET tinygltf::tinygltf)
+  add_library (tinygltf::tinygltf ALIAS tinygltf)
+endif ()
 
 # Set up Vulkan C++ module only if enabled
 if(ENABLE_CPP20_MODULE)
@@ -69,8 +126,8 @@ else()
   )
 endif()
 
-find_package(stb REQUIRED)
-set(STB_INCLUDEDIR ${stb_INCLUDE_DIRS})
+# stb is header-only with no CMakeLists.txt of its own; just point at its submodule checkout.
+set(STB_INCLUDEDIR "${EXTERNAL_DIR}/stb")
 
 find_program(SLANGC_EXECUTABLE slangc HINTS $ENV{VULKAN_SDK}/bin REQUIRED)
 
